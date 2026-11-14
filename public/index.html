@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<title>AIRemote</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8b93a5; --accent:#d97757; --ok:#3fb950; --err:#f85149; --user:#2a3347; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  #app { display: flex; flex-direction: column; height: 100dvh; padding-top: env(safe-area-inset-top); }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header small { display:block; color: var(--dim); font-weight: 400; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+  .dot.live { background: var(--ok); }
+  .dot.run { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .hidden { display: none !important; }
+
+  /* list */
+  #list-view { flex: 1; overflow-y: auto; }
+  #search { width: calc(100% - 24px); margin: 10px 12px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
+  .item { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:active { background: var(--panel); }
+  .item .t { font-weight: 600; }
+  .item .m { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .item .dot { margin-top: 6px; }
+  .empty { color: var(--dim); text-align: center; padding: 40px 16px; }
+
+  /* chat */
+  #chat-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
+  .msg { max-width: 92%; padding: 9px 12px; border-radius: 14px; word-wrap: break-word; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--user); border-bottom-right-radius: 4px; }
+  .msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg code { background: #0b0d11; padding: 1px 5px; border-radius: 4px; font: 13px ui-monospace, Menlo, monospace; }
+  .msg pre { background: #0b0d11; padding: 10px; border-radius: 8px; overflow-x: auto; margin: 6px 0 0; white-space: pre; font: 13px ui-monospace, Menlo, monospace; }
+  .msg pre code { background: none; padding: 0; }
+  .tool { align-self: flex-start; max-width: 96%; color: var(--dim); font-size: 13px; font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  .tool b { color: var(--accent); font-weight: 600; }
+  .tool details { margin-top: 2px; }
+  .tool summary { cursor: pointer; }
+  .tool pre { white-space: pre-wrap; margin: 4px 0 0; max-height: 200px; overflow: auto; background: #0b0d11; padding: 8px; border-radius: 6px; }
+  .tool.err summary { color: var(--err); }
+  #thinking { align-self: flex-start; color: var(--dim); font-size: 13px; padding-left: 4px; }
+
+  #composer { border-top: 1px solid var(--line); background: var(--panel); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  #opts { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--dim); margin-bottom: 6px; flex-wrap: wrap; }
+  #opts select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font-size: 13px; }
+  #row { display: flex; gap: 8px; align-items: flex-end; }
+  #input { flex: 1; resize: none; max-height: 140px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+  #send { padding: 10px 16px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  #send.stop { background: var(--err); }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; width: min(92vw, 460px); padding: 16px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog label { display: block; margin: 10px 0 4px; color: var(--dim); font-size: 12px; }
+  dialog input, dialog textarea { width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 16px; }
+  dialog .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #toast { position: fixed; left: 12px; right: 12px; bottom: calc(90px + env(safe-area-inset-bottom)); background: #000d; border: 1px solid var(--line); padding: 10px 12px; border-radius: 10px; z-index: 10; }
+  #toast.err { border-color: var(--err); color: #ffb4ae; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="back" class="icon-btn hidden">‹</button>
+    <span id="hdot" class="dot hidden"></span>
+    <h1 id="title">AIRemote</h1>
+    <button id="new" class="icon-btn primary">+ New</button>
+  </header>
+
+  <div id="list-view">
+    <input id="search" type="search" placeholder="Search sessions…" autocomplete="off">
+    <div id="list"></div>
+  </div>
+
+  <div id="chat-view" class="hidden">
+    <div id="msgs"></div>
+    <div id="composer">
+      <div id="opts">
+        <label>Mode
+          <select id="mode">
+            <option value="acceptEdits">Accept edits</option>
+            <option value="plan">Plan only</option>
+            <option value="auto">Auto</option>
+            <option value="bypassPermissions">Bypass ⚠</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="fork"> Fork (leave original untouched)</label>
+      </div>
+      <div id="row">
+        <textarea id="input" rows="1" placeholder="Message Claude…"></textarea>
+        <button id="send">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="newdlg">
+  <h3 style="margin:0 0 4px">New session</h3>
+  <label for="ncwd">Project folder (absolute path)</label>
+  <input id="ncwd" list="cwds" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <datalist id="cwds"></datalist>
+  <label for="nprompt">First prompt</label>
+  <textarea id="nprompt" rows="4"></textarea>
+  <div class="btns">
+    <button class="icon-btn" id="ncancel">Cancel</button>
+    <button class="icon-btn primary" id="nstart">Start</button>
+  </div>
+</dialog>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const S = { sessions: [], id: null, es: null, seen: new Set(), running: false, listTimer: null };
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
+  return data;
+}
+
+let toastTimer;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : '';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 8000 : 3000);
+}
+
+function ago(ms) {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+const base = (p) => (p || '').split('/').filter(Boolean).pop() || p || '';
+
+/* ---------- list ---------- */
+async function loadList() {
+  try { S.sessions = (await api('/api/sessions')).sessions; renderList(); }
+  catch (e) { if (e.status === 401) document.body.textContent = 'Unauthorized — open the full link from the server.'; }
+}
+function renderList() {
+  const q = $('#search').value.trim().toLowerCase();
+  const rows = S.sessions.filter((s) => !q || (s.title + ' ' + s.cwd).toLowerCase().includes(q));
+  const list = $('#list'); list.textContent = '';
+  if (!rows.length) { list.innerHTML = '<div class="empty">No sessions found</div>'; return; }
+  for (const s of rows) {
+    const el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = `<span class="dot ${s.running ? 'run' : s.live ? 'live' : ''}"></span>
+      <div><div class="t">${esc(s.title)}</div><div class="m">${esc(base(s.cwd))} · ${ago(s.mtime)}${s.running ? ' · running' : s.live ? ' · active' : ''}</div></div>`;
+    el.onclick = () => { location.hash = `#/s/${s.id}`; };
+    list.appendChild(el);
+  }
+  $('#cwds').innerHTML = [...new Set(S.sessions.map((s) => s.cwd).filter(Boolean))].map((c) => `<option value="${esc(c)}">`).join('');
+}
+
+/* ---------- chat ---------- */
+function rich(text) {
+  return text.split(/(```[\s\S]*?```)/g).map((part) => {
+    if (part.startsWith('```') && part.endsWith('```') && part.length >= 6) {
+      return `<pre><code>${esc(part.slice(3, -3).replace(/^[\w+-]*\n/, ''))}</code></pre>`;
+    }
+    return esc(part).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  }).join('');
+}
+
+function addMessages(list) {
+  const box = $('#msgs');
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  $('#thinking')?.remove();
+  for (const m of list) {
+    if (S.seen.has(m.id)) continue;
+    S.seen.add(m.id);
+    const el = document.createElement('div');
+    if (m.kind === 'text') {
+      el.className = `msg ${m.role}`;
+      el.innerHTML = rich(m.text);
+    } else if (m.kind === 'tool') {
+      el.className = 'tool';
+      el.innerHTML = `<b>⚙ ${esc(m.name || 'tool')}</b> ${esc(m.text)}`;
+    } else if (m.kind === 'tool_result') {
+      el.className = 'tool' + (m.error ? ' err' : '');
+      el.innerHTML = `<details><summary>${m.error ? '✗ error' : '↳ result'}</summary><pre>${esc(m.text || '(empty)')}</pre></details>`;
+    } else continue;
+    box.appendChild(el);
+  }
+  if (S.running) {
+    const t = document.createElement('div'); t.id = 'thinking'; t.textContent = 'Claude is working…'; box.appendChild(t);
+  }
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+function setRunning(r) {
+  S.running = r;
+  $('#send').textContent = r ? 'Stop' : 'Send';
+  $('#send').classList.toggle('stop', r);
+  $('#hdot').className = 'dot ' + (r ? 'run' : 'live');
+  const box = $('#msgs');
+  if (!r) $('#thinking')?.remove();
+  else if (!$('#thinking')) { const t = document.createElement('div'); t.id = 'thinking'; t.textContent = 'Claude is working…'; box.appendChild(t); box.scrollTop = box.scrollHeight; }
+}
+
+async function openChat(id) {
+  closeStream();
+  S.id = id; S.seen = new Set(); $('#msgs').textContent = '';
+  show('chat');
+  if (!S.sessions.length) await loadList();
+  const meta = S.sessions.find((s) => s.id === id);
+  $('#title').innerHTML = `${esc(meta?.title || 'Session')}<small>${esc(meta?.cwd || '')}</small>`;
+  let offset = 0;
+  try {
+    const d = await api(`/api/sessions/${id}/messages`);
+    offset = d.offset || 0; S.running = !!d.running; addMessages(d.messages); setRunning(!!d.running);
+    $('#msgs').scrollTop = $('#msgs').scrollHeight;
+  } catch (e) { if (e.status !== 404) toast(e.message, true); }
+  const es = new EventSource(`/api/sessions/${id}/stream?from=${offset}`);
+  S.es = es;
+  es.addEventListener('messages', (ev) => addMessages(JSON.parse(ev.data).messages));
+  es.addEventListener('status', (ev) => {
+    const s = JSON.parse(ev.data); setRunning(!!s.running);
+    if (s.running === false) {
+      if (s.error) toast(s.error, true);
+      else if (s.cost != null) toast(`Done · $${s.cost.toFixed(3)}`);
+    }
+  });
+}
+function closeStream() { S.es?.close(); S.es = null; }
+
+function show(view) {
+  const chat = view === 'chat';
+  $('#list-view').classList.toggle('hidden', chat);
+  $('#chat-view').classList.toggle('hidden', !chat);
+  $('#back').classList.toggle('hidden', !chat);
+  $('#hdot').classList.toggle('hidden', !chat);
+  $('#new').classList.toggle('hidden', chat);
+  if (!chat) { $('#title').textContent = 'AIRemote'; S.id = null; closeStream(); }
+}
+
+function route() {
+  const m = location.hash.match(/^#\/s\/([0-9a-f-]{36})$/);
+  if (m) openChat(m[1]);
+  else { show('list'); loadList(); }
+}
+
+/* ---------- actions ---------- */
+async function sendOrStop() {
+  if (S.running) { try { await api(`/api/sessions/${S.id}/stop`, {}); } catch (e) { toast(e.message, true); } return; }
+  const text = $('#input').value;
+  if (!text.trim()) return;
+  const mode = $('#mode').value;
+  if (mode === 'bypassPermissions' && !confirm('Bypass mode lets Claude run ANY command without asking. Continue?')) return;
+  try {
+    const { id } = await api(`/api/sessions/${S.id}/send`, { text, mode, fork: $('#fork').checked });
+    $('#input').value = ''; autosize();
+    if (id !== S.id) location.hash = `#/s/${id}`; else setRunning(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function startNew() {
+  const cwd = $('#ncwd').value.trim(), text = $('#nprompt').value;
+  try {
+    const { id } = await api('/api/sessions', { cwd, text, mode: $('#mode').value });
+    $('#newdlg').close(); $('#nprompt').value = '';
+    location.hash = `#/s/${id}`;
+  } catch (e) { toast(e.message, true); }
+}
+
+function autosize() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+
+$('#send').onclick = sendOrStop;
+$('#input').addEventListener('input', autosize);
+$('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendOrStop(); } });
+$('#back').onclick = () => { location.hash = '#/'; };
+$('#new').onclick = () => { if (!$('#ncwd').value && S.sessions[0]) $('#ncwd').value = S.sessions[0].cwd; $('#newdlg').showModal(); };
+$('#ncancel').onclick = () => $('#newdlg').close();
+$('#nstart').onclick = startNew;
+$('#search').addEventListener('input', renderList);
+$('#mode').value = localStorage.getItem('mode') || 'acceptEdits';
+$('#mode').onchange = () => localStorage.setItem('mode', $('#mode').value);
+window.addEventListener('hashchange', route);
+setInterval(() => { if (!S.id) loadList(); }, 5000);
+route();
+</script>
+</body>
+</html>

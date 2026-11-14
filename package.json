@@ -1,0 +1,15 @@
+{
+  "name": "airemote",
+  "version": "0.1.0",
+  "description": "Lightweight phone-friendly remote control for local Claude Code sessions",
+  "type": "module",
+  "private": true,
+  "main": "server.js",
+  "bin": { "airemote": "server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT"
+}
